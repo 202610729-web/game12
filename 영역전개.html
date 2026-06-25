@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영웅의 유산: 무한 쾌속 에디션 (주령 침공 완전판)</title>
+    <style>
+        body { margin: 0; padding: 0; background: #030305; color: #fff; font-family: 'Pretendard', sans-serif; overflow: hidden; width: 100vw; height: 100vh; user-select: none; }
+        #game-wrapper { position: relative; width: 100%; height: 100%; cursor: crosshair; }
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 1; }
+        
+        .ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; justify-content: center; align-items: center; background: rgba(2, 2, 5, 0.95); z-index: 9999; backdrop-filter: blur(4px); }
+        .ui-overlay.active { display: flex !important; pointer-events: auto !important; }
+
+        .btn { position: relative; padding: 13px 35px; margin: 8px; background: linear-gradient(135deg, #e67e22, #d35400); border: none; color: white; font-size: 18px; cursor: pointer; border-radius: 8px; font-weight: bold; transition: all 0.2s; box-shadow: 0 4px 15px rgba(230, 126, 34, 0.4); pointer-events: auto !important; z-index: 100000 !important; }
+        .btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 6px 20px rgba(230, 126, 34, 0.6); }
+        .btn-gacha { background: linear-gradient(135deg, #9b59b6, #8e44ad); box-shadow: 0 4px 15px rgba(142, 68, 173, 0.4); }
+        .btn-gacha:hover { box-shadow: 0 6px 20px rgba(142, 68, 173, 0.6); }
+        .btn-cheat { background: linear-gradient(135deg, #27ae60, #219a52); font-size: 13px; padding: 6px 15px; }
+
+        .stats-info { margin-top: 15px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 15px; border-radius: 12px; text-align: left; width: 320px; font-size: 14px; box-shadow: inset 0 0 15px rgba(0,0,0,0.6); }
+        .clan-badge { padding: 8px 25px; border-radius: 30px; font-weight: 900; margin-bottom: 12px; font-size: 20px; text-shadow: 0 0 10px rgba(255,255,255,0.5); letter-spacing: 1px; box-shadow: 0 0 20px rgba(255,255,255,0.1); }
+        
+        #level-up-screen h2 { color: #f1c40f; margin-bottom: 10px; text-shadow: 0 0 15px #f1c40f; font-size: 40px; font-weight: 900; }
+        .skill-card { position: relative; width: 340px; max-width: 85%; background: #1a252f; margin: 8px; padding: 18px; border-radius: 10px; cursor: pointer; border: 2px solid rgba(255,255,255,0.08); text-align: center; transition: all 0.2s; pointer-events: auto !important; z-index: 100000 !important; }
+        .skill-card:hover { border-color: #f1c40f; background: #2c3e50; transform: translateY(-4px); box-shadow: 0 8px 20px rgba(241, 196, 15, 0.25); }
+        .type-badge { display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-bottom: 6px; color: #fff; }
+        .type-weapon { background: #e74c3c; }
+        .type-skill { background: #3498db; }
+
+        #hud { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); width: 550px; max-width: 92%; text-align: center; pointer-events: none; z-index: 50; }
+        .exp-bar-container { width: 100%; height: 12px; background: rgba(0,0,0,0.7); margin: 6px auto; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); }
+        #exp-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #00cb84, #00ffaa); transition: width 0.1s; }
+        
+        .awake-bar-container { width: 100%; height: 10px; background: rgba(0,0,0,0.7); margin: 4px auto; border-radius: 5px; overflow: hidden; border: 1px solid rgba(0, 168, 255, 0.3); }
+        #awake-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #00a8ff, #00d2d3); box-shadow: 0 0 10px #00d2d3; transition: width 0.1s; }
+
+        #level-display { font-size: 26px; font-weight: 900; color: #f1c40f; text-shadow: 0 0 10px rgba(241,196,15,0.5); }
+        #wave-display { font-size: 18px; color: #ff4757; font-weight: bold; margin-top: 2px; text-shadow: 0 0 8px rgba(255,71,87,0.4); }
+
+        #gacha-animate-layer { position: absolute; width:100%; height:100%; background: #000; z-index: 100000; display: none; justify-content: center; align-items: center; flex-direction: column; }
+        .gacha-text-anim { font-size: 45px; font-weight: 900; animation: pulse 0.5s infinite alternate; }
+        @keyframes pulse { from { transform: scale(0.95); filter: drop-shadow(0 0 5px #fff); } to { transform: scale(1.05); filter: drop-shadow(0 0 25px #f1c40f); } }
+        
+        #fever-overlay { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; box-shadow: inset 0 0 50px #f1c40f, inset 0 0 100px #e67e22; z-index: 40; display: none; opacity: 0.5; animation: feverPulse 0.5s infinite alternate; }
+        @keyframes feverPulse { from { opacity: 0.3; } to { opacity: 0.7; } }
+
+        #awake-notice { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); font-weight: 900; color: #00d2d3; font-size: 24px; text-shadow: 0 0 15px #00d2d3; animation: awakePulse 0.5s infinite alternate; display: none; pointer-events: none; z-index: 60; }
+        @keyframes awakePulse { from { opacity: 0.4; transform: translateX(-50%) scale(0.95); } to { opacity: 1; transform: translateX(-50%) scale(1.05); } }
+
+        /* 화면 하단 기술 가이드 UI */
+        #skill-hud { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; z-index: 50; font-weight: bold; flex-wrap: wrap; justify-content: center; width: 100%; }
+        .skill-node { background: rgba(0,0,0,0.7); border: 1.5px solid rgba(255,255,255,0.2); padding: 8px 12px; border-radius: 8px; text-align: center; font-size: 12px; text-shadow: 1px 1px 2px #000; box-shadow: 0 4px 10px rgba(0,0,0,0.5); display: none; }
+        .skill-node.active { display: block; }
+        .cooldown-text { color: #ff4757; font-size: 11px; margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div id="fever-overlay"></div>
+    <div id="awake-notice">⚡ [V] 키를 눌러 각성(AWAKEN) 하세요! ⚡</div>
+
+    <div id="hud">
+        <div id="level-display">Level 1</div>
+        <div class="exp-bar-container"><div id="exp-bar"></div></div>
+        <div class="awake-bar-container"><div id="awake-bar"></div></div>
+        <div id="wave-display">WAVE 1 (00:00)</div>
+    </div>
+
+    <!-- 스킬 단축키 및 쿨다운 UI -->
+    <div id="skill-hud">
+        <div id="skill-node-kai" class="skill-node">Q: 해(解) <div id="cd-kai" class="cooldown-text">READY</div></div>
+        <div id="skill-node-world" class="skill-node">E: 세계참 <div id="cd-world" class="cooldown-text">READY</div></div>
+        <div id="skill-node-mahoraga" class="skill-node">R: 마허라 <div id="cd-mahoraga" class="cooldown-text">READY</div></div>
+        <div id="skill-node-rika" class="skill-node">T: 리카소환 <div id="cd-rika" class="cooldown-text">READY</div></div>
+        <div id="skill-node-copy" class="skill-node">Y: 카피 <div id="cd-copy" class="cooldown-text">READY</div></div>
+        <div id="skill-node-purple" class="skill-node" style="border-color:#8e44ad;">F: 무라사키 <div id="cd-purple" class="cooldown-text">READY</div></div>
+        <div id="skill-node-domain" class="skill-node" style="border-color:#00a8ff;">G: 무량공처 <div id="cd-domain" class="cooldown-text">READY</div></div>
+    </div>
+
+    <!-- 로비 / 메인 화면 -->
+    <div id="menu-screen" class="ui-overlay active">
+        <div class="clan-badge" id="menu-clan-badge" style="background: #bdc3c7; color: #111;">⚔️ 기사 가문</div>
+        <h1 style="color:#ff6b6b; text-shadow: 0 0 25px #ff4757; margin:0 0 5px 0; font-size: 55px; font-weight: 900; letter-spacing: -1px;">영웅의 유산</h1>
+        <p style="margin: 0 0 15px 0; font-size: 14px; color: #a4b0be; text-align: center; line-height: 1.5;">WASD 이동 / 자동 타겟팅 공격<br><span style="color:#f1c40f; font-weight:bold;">✨ [스페이스바] 대시 | [V] 각성 폭발 활성화 ✨</span><br>⚠️ 한계가 없는 **무한 웨이브** 생존 모드!</p>
+        
+        <div style="display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center; width: 90%;">
+            <button class="btn" id="btn-start-sukuna" style="font-size:16px; padding:12px 25px; background: linear-gradient(135deg, #ff4757, #ff6b6b);">👹 스쿠나 도전</button>
+            <button class="btn" id="btn-start-rika" style="font-size:16px; padding:12px 25px; background: linear-gradient(135deg, #9b59b6, #8e44ad);">💍 리카 도전</button>
+            <button class="btn" id="btn-start-gojo" style="font-size:16px; padding:12px 25px; background: linear-gradient(135deg, #0097e6, #00a8ff);">♾️ 고죠 도전</button>
+        </div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 5px;">
+            <button class="btn btn-gacha" id="btn-roll-gacha">🔮 가문 뽑기 (💎10)</button>
+            <button class="btn btn-cheat" id="btn-activate-cheat">🔑 비밀의 가문 선택</button>
+        </div>
+
+        <div class="stats-info" id="permanent-stats">
+            💎 보유 영혼석: <strong style="color:#eccc68; font-size:18px;" id="soulstone-count">0</strong>개 <span id="master-key-tag" style="color:#2ed573; font-weight:bold; display:none;">[마스터 혈통 소장]</span><br><hr style="border-color:rgba(255,255,255,0.05); margin:8px 0;">
+            🔺 가문 기초 공격력: Lv.<span id="stat-atk-lv">1</span><br>
+            🔺 가문 기초 체력: Lv.<span id="stat-hp-lv">1</span><br>
+            🔺 가문 기초 속도: Lv.<span id="stat-spd-lv">1</span>
+        </div>
+        <button class="btn" id="btn-upgrade-stats" style="font-size:13px; background:#2f3542; margin-top:10px; padding: 6px 20px;">영구 능력치 강화 (💎5)</button>
+        <button class="btn" id="btn-reset-data" style="font-size:11px; background:#57606f; margin-top:10px; padding: 4px 10px;">데이터 초기화</button>
+    </div>
+
+    <!-- 레벨업 선택 화면 -->
+    <div id="level-up-screen" class="ui-overlay">
+        <h2>무장 각성</h2>
+        <p style="margin: 0 0 15px 0; font-size:15px; color:#a4b0be;" id="level-up-desc">웨이브가 격화됩니다. 특성을 선택하세요.</p>
+        <div id="skill-options" style="width:100%; display:flex; flex-direction:column; align-items:center; z-index:100000;"></div>
+        <button class="btn" id="auto-level-btn" style="display:none; background:#8e44ad; font-size:14px; margin-top: 15px;"></button>
+    </div>
+
+    <!-- 게임 오버 화면 -->
+    <div id="game-over-screen" class="ui-overlay">
+        <h1 style="font-size: 55px; color:#ff4757; text-shadow: 0 0 25px rgba(255,71,87,0.6); font-weight:900;">가문 수호 완료</h1>
+        <div style="background:rgba(255,255,255,0.02); padding: 20px; border-radius: 12px; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.05); width:320px;">
+            <p id="end-stats" style="font-size: 16px; color: #f1f2f6; margin: 5px 0; line-height: 1.8; text-align:left;"></p>
+            <hr style="border-color:rgba(255,255,255,0.05);">
+            <p id="final-score" style="font-size: 20px; font-weight: bold; color: #f1c40f; text-align:center; margin-top:10px;"></p>
+        </div>
+        <button class="btn" id="btn-back-to-menu" style="background:#2f3542;">로비로 돌아가기</button>
+    </div>
+
+    <!-- 자체 제작 모달 팝업 레이어 -->
+    <div id="custom-dialog-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 200000; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px); pointer-events: auto !important;">
+        <div style="background: #1e272e; border: 2px solid #ff4757; padding: 25px; border-radius: 15px; width: 320px; text-align: center; box-shadow: 0 10px 25px rgba(255, 71, 87, 0.3);">
+            <div id="custom-dialog-message" style="font-size: 16px; line-height: 1.6; margin-bottom: 20px; color: #f1f2f6; white-space: pre-wrap;"></div>
+            <div style="display: flex; justify-content: center; gap: 10px;">
+                <button id="custom-dialog-ok" class="btn" style="margin: 0; padding: 10px 25px; background: linear-gradient(135deg, #27ae60, #2ecc71); font-size: 15px;">확인</button>
+                <button id="custom-dialog-cancel" class="btn" style="margin: 0; padding: 10px 25px; background: #57606f; font-size: 15px;">취소</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 인풋 프롬프트 레이어 -->
+    <div id="custom-prompt-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 200000; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px); pointer-events: auto !important;">
+        <div style="background: #1e272e; border: 2px solid #27ae60; padding: 25px; border-radius: 15px; width: 320px; text-align: center; box-shadow: 0 10px 25px rgba(39, 174, 96, 0.3);">
+            <div style="font-size: 16px; font-weight: bold; margin-bottom: 15px; color: #2ecc71;">🔑 비밀의 문양 해독</div>
+            <div style="font-size: 14px; margin-bottom: 15px; color: #a4b0be;">비밀번호를 입력하여 권능을 활성화하세요:</div>
+            <input type="password" id="custom-prompt-input" style="width: 80%; padding: 10px; border-radius: 8px; border: 1px solid #27ae60; background: #2f3542; color: #fff; text-align: center; font-size: 16px; margin-bottom: 20px; outline: none;">
+            <div style="display: flex; justify-content: center; gap: 10px;">
+                <button id="custom-prompt-submit" class="btn" style="margin: 0; padding: 10px 25px; background: linear-gradient(135deg, #27ae60, #219a52); font-size: 15px;">확인</button>
+                <button id="custom-prompt-cancel" class="btn" style="margin: 0; padding: 10px 25px; background: #57606f; font-size: 15px;">취소</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="gacha-animate-layer">
+    <div id="gacha-title" style="color:#a4b0be; font-size:20px; margin-bottom:20px; font-weight:bold;">가문의 혈통을 탐색 중...</div>
+    <div id="gacha-result-text" class="gacha-text-anim">⚡ 융합 중 ⚡</div>
+    <button class="btn" id="gacha-close-btn" style="display:none; margin-top:40px; background:#fff; color:#000;">혈통 수락</button>
+</div>
+
+<script>
+    // ==========================================
+    // 1. 전역 변수 및 상수 그룹
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const CLANS = {
+        sword: { name: "⚔️ 기사 가문", rarity: "일반", color: "#bdc3c7", desc: "기본 베기 속도 및 데미지 극대화" },
+        shadow: { name: "🏃 신속의 섀도우 가문", rarity: "레어", color: "#3498db", desc: "이동속도 대폭 증가 및 초광역 자석 기본 보유" },
+        dopamine: { name: "🔥 극락의 도파민 가문", rarity: "레전더리", color: "#f1c40f", desc: "크리 확률 50%, 크리 배율 4배, 처치 시 광역 연쇄 폭발" },
+        necromancer: { name: "👑 그림자 군주 가문", rarity: "신화", color: "#6c5ce7", desc: "최대 5명의 강력한 정예 그림자 병사 지배" },
+        gojo: { name: "♾️ 고죠 가문", rarity: "초월", color: "#00a8ff", desc: "육안: 공격력 50% 증폭, 받는 피해 50% 감소. 무하한 장벽 쉴드 상시 생성 및 쿨타임 30% 감소." }
+    };
+
+    const defaultSave = { 
+        soulstones: 0, atkLv: 1, hpLv: 1, spdLv: 1,
+        currentFamily: 'sword', masterKeyUnlocked: false,
+        inherited: { 
+            weapons: { slash: 1, blade: 0, arrow: 0, aoe: 0, nova: 0, mine: 0, meteor: 0 }, 
+            skills: { maxHpBonus: 0, atkMultBonus: 0, spdBonus: 0, regenLv: 0, magnetLv: 0, expMult: 1.0, hasNecro: false }
+        }
+    };
+    
+    let save = JSON.parse(JSON.stringify(defaultSave));
+
+    let player, enemies = [], projectiles = [], gems = [], effects = []; 
+    let mines = [], meteors = [], minions = [], particles = [], afterimages = [];
+
+    let activeMahoraga = null, activeRika = null;
+    let soulstonesInGame = 0, totalKills = 0, combo = 0, comboTimer = 0, screenShake = 0; 
+    let keys = {}, isGaming = false;
+    let frameCount = 0, level = 1, exp = 0, nextExp = 5, gameTimer = 0;
+    let pendingLevelUps = 0, currentWave = 1, feverTimer = 0, gameMode = "sukuna"; 
+    
+    let awakeGauge = 0, awakeTimer = 0; const maxAwakeGauge = 100, awakeDuration = 600; 
+    let domainTimer = 0; 
+
+    let hasSukunaStyle = false, sukunaStyleType = "", hasFushiguroStyle = false, hasYutaStyle = false, hasGojoStyle = false; 
+    let cooldowns = { kai: 0, world: 0, mahoraga: 0, rika: 0, copy: 0, purple: 0, domain: 0 };
+
+    const upgradePool = [
+        { id: 'slash', type: 'weapon', name: '가문 쾌검', desc: '가장 가까운 대상에게 고속 전방 검격' },
+        { id: 'blade', type: 'weapon', name: '오비탈 궤도 검', desc: '주변을 공전하며 에너지를 발산하는 보조 검' },
+        { id: 'arrow', type: 'weapon', name: '영혼 추적살', desc: '시야 내 대상을 유도 추적하는 마도 화살' },
+        { id: 'aoe', type: 'weapon', name: '절대 성역', desc: '나를 중심으로 결계를 펼쳐 지속 도트 에너지' },
+        { id: 'nova', type: 'weapon', name: '사이오닉 노바', desc: '8방향으로 화면을 가르는 구체 파동 발사' },
+        { id: 'mine', type: 'weapon', name: '플라즈마 마인', desc: '지나간 잔상에 고폭발성 함정 가설' },
+        { id: 'meteor', type: 'weapon', name: '스타폴 붕괴', desc: '하늘에서 불꽃의 전술 별조각 투하' },
+        { id: 'heal', type: 'skill', name: '자가 수리 나노봇', desc: '즉각 체력을 50% 과부하 충전' },
+        { id: 'maxHp', type: 'skill', name: '거인의 유전자', desc: '최대 내구 에너지 25 영구 증설' },
+        { id: 'atkUp', type: 'skill', name: '아드레날린 폭발', desc: '모든 피해 출력을 20% 증폭 고정' },
+        { id: 'spdUp', type: 'skill', name: '초가속 입자', desc: '기동 및 제어 이동 속도 증가' },
+        { id: 'regen', type: 'skill', name: '세포 오토 재생', desc: '초당 손실 체력을 자가 제어 복구' },
+        { id: 'magnet', type: 'skill', name: '중력 왜곡 자석', desc: '자원 흡수 반경 대폭 견인 확장' }
+    ];
+
+    // 캔버스 사이즈 비율 1:1 절대 동기화 (화면 왜곡 차단)
+    function resizeCanvas() { 
+        let w = window.innerWidth || document.documentElement.clientWidth || 800;
+        let h = window.innerHeight || document.documentElement.clientHeight || 600;
+        canvas.width = Math.max(100, w); 
+        canvas.height = Math.max(100, h); 
+        canvas.style.width = canvas.width + 'px'; 
+        canvas.style.height = canvas.height + 'px';
+        ctx.setTransform(1, 0, 0, 1, 0, 0); 
+    }
+    window.addEventListener('resize', resizeCanvas); 
+    resizeCanvas();
+
+    // ==========================================
+    // 2. 모달 팝업 및 데이터 제어 시스템
+    // ==========================================
+    function showCustomAlert(msg) {
+        const overlay = document.getElementById('custom-dialog-overlay');
+        document.getElementById('custom-dialog-message').innerText = msg;
+        document.getElementById('custom-dialog-cancel').style.display = 'none';
+        overlay.style.display = 'flex';
+    }
+
+    function showCustomConfirm(msg, onConfirm) {
+        const overlay = document.getElementById('custom-dialog-overlay');
+        document.getElementById('custom-dialog-message').innerText = msg;
+        document.getElementById('custom-dialog-cancel').style.display = 'inline-block';
+        overlay.style.display = 'flex';
+        
+        document.getElementById('custom-dialog-ok').onclick = () => { overlay.style.display = 'none'; if(onConfirm) onConfirm(); };
+        document.getElementById('custom-dialog-cancel').onclick = () => { overlay.style.display = 'none'; };
+    }
+
+    function showCustomPrompt(onSuccess) {
+        const overlay = document.getElementById('custom-prompt-overlay');
+        const input = document.getElementById('custom-prompt-input');
+        input.value = ""; overlay.style.display = 'flex'; input.focus();
+        
+        document.getElementById('custom-prompt-submit').onclick = () => { overlay.style.display = 'none'; if(onSuccess) onSuccess(input.value); };
+        document.getElementById('custom-prompt-cancel').onclick = () => { overlay.style.display = 'none'; };
+    }
+
+    function loadData() {
+        try {
+            let raw = localStorage.getItem('hero_legacy_infinite_v10_final');
+            save = JSON.parse(JSON.stringify(defaultSave));
+            if (raw) {
+                let parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    if (typeof parsed.soulstones === 'number' && !isNaN(parsed.soulstones)) save.soulstones = parsed.soulstones;
+                    if (typeof parsed.atkLv === 'number' && !isNaN(parsed.atkLv)) save.atkLv = parsed.atkLv;
+                    if (typeof parsed.hpLv === 'number' && !isNaN(parsed.hpLv)) save.hpLv = parsed.hpLv;
+                    if (typeof parsed.spdLv === 'number' && !isNaN(parsed.spdLv)) save.spdLv = parsed.spdLv;
+                    if (parsed.currentFamily && CLANS[parsed.currentFamily]) save.currentFamily = parsed.currentFamily;
+                    if (typeof parsed.masterKeyUnlocked === 'boolean') save.masterKeyUnlocked = parsed.masterKeyUnlocked;
+                }
+            }
+        } catch(e) { save = JSON.parse(JSON.stringify(defaultSave)); }
+    }
+
+    function saveGame() { try { localStorage.setItem('hero_legacy_infinite_v10_final', JSON.stringify(save)); } catch(e){} }
+    
+    function updateUI() {
+        try {
+            if(!save) loadData();
+            document.getElementById('soulstone-count').innerText = save.soulstones;
+            document.getElementById('stat-atk-lv').innerText = save.atkLv;
+            document.getElementById('stat-hp-lv').innerText = save.hpLv;
+            document.getElementById('stat-spd-lv').innerText = save.spdLv;
+            
+            let current = CLANS[save.currentFamily] || CLANS.sword;
+            let elBadge = document.getElementById('menu-clan-badge');
+            elBadge.innerText = current.name + " (" + current.rarity + ")";
+            elBadge.style.background = current.color;
+            elBadge.style.color = (save.currentFamily === 'gojo' || save.currentFamily === 'dopamine' || save.currentFamily === 'sword') ? '#111' : '#fff';
+            document.getElementById('master-key-tag').style.display = save.masterKeyUnlocked ? 'inline' : 'none';
+        } catch(e) {}
+    }
+
+    // ==========================================
+    // 3. 버튼 100% 작동 리스너 완전 강제 할당 (JS Event Binding)
+    // ==========================================
+    function initButtonEvents() {
+        document.getElementById('custom-dialog-ok').addEventListener('click', () => { document.getElementById('custom-dialog-overlay').style.display = 'none'; });
+        
+        document.getElementById('btn-start-sukuna').addEventListener('click', () => startGame('sukuna'));
+        document.getElementById('btn-start-rika').addEventListener('click', () => startGame('rika'));
+        document.getElementById('btn-start-gojo').addEventListener('click', () => startGame('gojo'));
+        
+        document.getElementById('btn-roll-gacha').addEventListener('click', rollGacha);
+        document.getElementById('btn-activate-cheat').addEventListener('click', activateMasterKey);
+        document.getElementById('btn-upgrade-stats').addEventListener('click', upgradeStat);
+        document.getElementById('btn-reset-data').addEventListener('click', resetGameData);
+        
+        document.getElementById('gacha-close-btn').addEventListener('click', closeGachaLayer);
+        document.getElementById('btn-back-to-menu').addEventListener('click', backToMenu);
+
+        loadData();
+        updateUI();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initButtonEvents);
+    } else {
+        initButtonEvents();
+    }
+
+    window.resetGameData = function() { 
+        showCustomConfirm("기본 스탯을 초기화할까요?\n(보유한 💎영혼석과 선택한 혈통은 영구 보존됩니다.)", function() {
+            let currentSoulstones = save.soulstones; let currentMasterKey = save.masterKeyUnlocked; let currentClan = save.currentFamily;
+            save = JSON.parse(JSON.stringify(defaultSave)); 
+            save.soulstones = currentSoulstones; save.masterKeyUnlocked = currentMasterKey; save.currentFamily = currentClan;
+            saveGame(); updateUI(); showCustomAlert("초기화가 완료되었습니다!\n영혼석 및 가문 데이터는 완벽히 유지됩니다.");
+        });
+    };
+
+    window.activateMasterKey = function() {
+        showCustomPrompt(function(pw) {
+            if (pw === "130326") {
+                if(!save) loadData(); save.masterKeyUnlocked = true; saveGame(); updateUI();
+                showMasterClanSelection();
+            } else { showCustomAlert("❌ 비밀문양이 올바르지 않습니다."); }
+        });
+    };
+
+    function showMasterClanSelection() {
+        isGaming = false;
+        const screen = document.getElementById('level-up-screen');
+        const title = screen.querySelector('h2');
+        const container = document.getElementById('skill-options');
+        document.getElementById('auto-level-btn').style.display = 'none';
+        
+        title.innerText = "🔑 비밀의 가문 전수"; title.style.color = "#27ae60"; title.style.textShadow = "0 0 20px #2ecc71";
+        document.getElementById('level-up-desc').innerText = "전수받고자 하는 가문의 정수를 선택하세요. 즉시 혈통이 바뀝니다.";
+        container.innerHTML = '';
+
+        Object.keys(CLANS).forEach(key => {
+            const clan = CLANS[key];
+            const div = document.createElement('div'); div.className = 'skill-card'; div.style.borderColor = clan.color;
+            div.innerHTML = `<span class="type-badge" style="background:${clan.color}; color:#111;">${clan.rarity}</span><br><strong style="font-size:22px; color:#fff;">${clan.name}</strong><br><br><small style="color:#bdc3c7; font-size:13px;">${clan.desc}</small>`;
+            div.onclick = () => {
+                save.currentFamily = key; saveGame(); updateUI(); screen.classList.remove('active');
+                showCustomAlert(`🎉 [혈통 계승 완료]\n\n이제 '${clan.name}'의 기운이 깃듭니다!`);
+            };
+            container.appendChild(div);
+        });
+        screen.classList.add('active');
+    }
+
+    window.rollGacha = function() {
+        if(!save) loadData();
+        if (!save.masterKeyUnlocked && save.soulstones < 10) {
+            showCustomAlert("💎 영혼석이 부족합니다! (10개 필요)\n전장에 진입해 영혼석을 파밍해 보세요."); return;
+        }
+        if (!save.masterKeyUnlocked) save.soulstones -= 10;
+        document.getElementById('gacha-animate-layer').style.display = 'flex';
+        document.getElementById('gacha-close-btn').style.display = 'none';
+        document.getElementById('gacha-title').innerText = "유전적 혈통 탐색 중...";
+        
+        let count = 0; let keysArr = Object.keys(CLANS);
+        let interval = setInterval(() => {
+            let randKey = keysArr[Math.floor(Math.random() * keysArr.length)];
+            let d = CLANS[randKey];
+            let resText = document.getElementById('gacha-result-text');
+            resText.innerText = d.name; resText.style.color = d.color;
+            count++;
+            if(count > 15) {
+                clearInterval(interval);
+                let rand = Math.random(); let finalKey = 'sword';
+                if (rand < 0.01) finalKey = 'gojo'; else if (rand < 0.04) finalKey = 'necromancer'; else if (rand < 0.15) finalKey = 'dopamine'; else if (rand < 0.40) finalKey = 'shadow';
+                
+                save.currentFamily = finalKey; saveGame(); updateUI();
+                let finalClan = CLANS[finalKey];
+                resText.innerText = finalClan.name + " 확정!"; resText.style.color = finalClan.color;
+                document.getElementById('gacha-title').innerText = "🎉 [" + finalClan.rarity + "] 등급 혈통 각성! 🎉";
+                document.getElementById('gacha-close-btn').style.display = 'inline-block';
+            }
+        }, 100);
+    };
+
+    window.closeGachaLayer = function() { document.getElementById('gacha-animate-layer').style.display = 'none'; };
+    window.upgradeStat = function() {
+        if(!save) loadData();
+        if (save.soulstones >= 5) { save.soulstones -= 5; const r = Math.random(); if (r < 0.34) save.atkLv++; else if (r < 0.67) save.hpLv++; else save.spdLv++; saveGame(); updateUI();
+        } else { showCustomAlert("💎 영혼석이 부족합니다! (5개 필요)"); }
+    };
+
+    // ==========================================
+    // 4. 인게임 시각 효과 및 스킬 제어
+    // ==========================================
+    window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (e.code === 'KeyV' && isGaming && awakeGauge >= maxAwakeGauge && awakeTimer <= 0) triggerAwakening();
+        if (e.code === 'KeyQ' && isGaming && hasSukunaStyle && sukunaStyleType === "kai" && cooldowns.kai <= 0) triggerKai();
+        if (e.code === 'KeyE' && isGaming && hasSukunaStyle && sukunaStyleType === "world" && cooldowns.world <= 0) triggerWorldSlash();
+        if (e.code === 'KeyR' && isGaming && hasFushiguroStyle && cooldowns.mahoraga <= 0) triggerSummonMahoraga();
+        if (e.code === 'KeyT' && isGaming && hasYutaStyle && cooldowns.rika <= 0) triggerSummonRika();
+        if (e.code === 'KeyY' && isGaming && hasYutaStyle && cooldowns.copy <= 0) triggerCopySkill();
+        if (e.code === 'KeyF' && isGaming && hasGojoStyle && cooldowns.purple <= 0) triggerPurple();
+        if (e.code === 'KeyG' && isGaming && hasGojoStyle && player.clan === 'gojo' && cooldowns.domain <= 0) triggerDomain();
+    });
+    window.addEventListener('keyup', e => keys[e.code] = false);
+
+    function addShake(amount) { screenShake = Math.max(screenShake, amount); }
+
+    function createParticles(x, y, color, amount, speedMult) {
+        if(isNaN(x) || isNaN(y)) return;
+        let sm = speedMult || 1;
+        for(let i=0; i<amount; i++) {
+            let angle = Math.random() * Math.PI * 2; let speed = Math.random() * 5 * sm;
+            particles.push({ x: x, y: y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, life: 15 + Math.random()*20, color: color, size: 2 + Math.random()*4 });
+        }
+    }
+
+    function popDamage(x, y, dmg, isCrit) {
+        if(isNaN(x) || isNaN(y)) return;
+        let text = Math.floor(dmg);
+        effects.push({ x: x + (Math.random()*30-15), y: y - 15, text: isCrit ? "🔥 " + text + "!!" : String(text), color: isCrit ? '#f1c40f' : '#ffffff', vy: isCrit ? -2.5 : -1.5, life: 35, size: isCrit ? 26 : 16 });
+    }
+
+    function triggerDopamineExplosion(x, y) {
+        if(isNaN(x) || isNaN(y)) return;
+        addShake(12); createParticles(x, y, '#f1c40f', 25, 2.5);
+        effects.push({ type: 'text', x: x, y: y - 30, text: "💥 에너지 폭발!", color: '#f1c40f', size: 20, vy: -1.5, life: 30 });
+        enemies.forEach(en => {
+            if(isNaN(en.x) || isNaN(en.y)) return;
+            let d = Math.hypot(x - en.x, y - en.y);
+            if (d < 160) { let splashDmg = player.atk * 3.0; en.hp -= splashDmg; if(Math.random() < 0.2) popDamage(en.x, en.y, splashDmg, true); }
+        });
+    }
+
+    function triggerAwakening() {
+        awakeGauge = 0; awakeTimer = awakeDuration; addShake(25);
+        createParticles(player.x, player.y, '#00d2d3', 60, 2);
+        effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "⚡⚡ AWAKENED ⚡⚡", color: '#00d2d3', size: 35, vy: -1.5, life: 90 });
+        enemies.forEach(en => {
+            if(isNaN(en.x) || isNaN(en.y)) return;
+            let d = Math.hypot(player.x - en.x, player.y - en.y);
+            if (d < 300) { let pushAngle = Math.atan2(en.y - player.y, en.x - player.x); en.x += Math.cos(pushAngle) * 80; en.y += Math.sin(pushAngle) * 80; let explodeDmg = player.atk * 10; en.hp -= explodeDmg; popDamage(en.x, en.y, explodeDmg, true); }
+        });
+    }
+
+    function triggerKai() {
+        let actualCd = player.clan === 'gojo' ? 420 : 600; // 고죠 가문은 쿨다운 30% 감소
+        cooldowns.kai = actualCd; addShake(15); createParticles(player.x, player.y, '#e74c3c', 20, 1.5);
+        effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "解 (Kai) !!", color: '#ff4d4d', size: 28, vy: -1.5, life: 60 });
+        enemies.forEach(en => {
+            if(isNaN(en.x) || isNaN(en.y)) return;
+            let dmg = en.hp * 0.25; if (dmg < 10) dmg = 10; en.hp -= dmg; popDamage(en.x, en.y, dmg, true);
+            effects.push({ type: 'slash', x1: en.x - 30, y1: en.y - 30, x2: en.x + 30, y2: en.y + 30, life: 10 });
+            effects.push({ type: 'slash', x1: en.x - 30, y1: en.y + 30, x2: en.x + 30, y2: en.y - 30, life: 10 });
+        });
+    }
+
+    function triggerWorldSlash() {
+        let actualCd = player.clan === 'gojo' ? 2520 : 3600; // 고죠 가문은 쿨다운 30% 감소
+        cooldowns.world = actualCd; addShake(45); createParticles(player.x, player.y, '#ffffff', 40, 2);
+        effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "🌌 세계참 (World Slash) !!", color: '#00d2d3', size: 36, vy: -1.5, life: 90 });
+        effects.push({ type: 'slash', x1: 0, y1: player.y, x2: canvas.width, y2: player.y, life: 30 });
+        effects.push({ type: 'slash', x1: player.x, y1: 0, x2: player.x, y2: canvas.height, life: 30 });
+        enemies.forEach(en => {
+            if(isNaN(en.x) || isNaN(en.y)) return;
+            if (en.isBoss) { let dmg = player.atk * 35; en.hp -= dmg; popDamage(en.x, en.y, dmg, true); } 
+            else { let dmg = en.hp + 999; en.hp = 0; popDamage(en.x, en.y, dmg, true); }
+        });
+    }
+
+    function triggerSummonMahoraga() {
+        let actualCd = player.clan === 'gojo' ? 3780 : 5400; // 고죠 가문은 쿨다운 30% 감소
+        cooldowns.mahoraga = actualCd; addShake(20); createParticles(player.x, player.y, '#9b59b6', 40, 1.2);
+        effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "☯️ 팔악검 최강정령 마허라 소환!!", color: '#9b59b6', size: 28, vy: -1.5, life: 90 });
+        activeMahoraga = { x: player.x, y: player.y + 50, r: 25, hp: 2000, maxHp: 2000, speed: 3.5, activeTimer: 1800, adaptationProgress: 0, 법륜각도: 0 };
+    }
+
+    function triggerSummonRika() {
+        let actualCd = player.clan === 'gojo' ? 5040 : 7200; // 고죠 가문은 쿨다운 30% 감소
+        cooldowns.rika = actualCd; addShake(25); createParticles(player.x, player.y, '#ff4757', 50, 1.3);
+        effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "💍 오리모토 리카 현현!!", color: '#ff6b81', size: 30, vy: -1.5, life: 90 });
+        activeRika = { x: player.x, y: player.y - 60, r: 30, speed: 4.5, activeTimer: 1800, beamFired: false };
+    }
+
+    function triggerCopySkill() {
+        let actualCd = player.clan === 'gojo' ? 5040 : 7200; // 고죠 가문은 쿨다운 30% 감소
+        cooldowns.copy = actualCd; addShake(20);
+        let activeWeapons = [];
+        for (let key in player.weapons) { if (player.weapons[key] > 0) activeWeapons.push(key); }
+        if (activeWeapons.length > 0) {
+            let chosenWeapon = activeWeapons[Math.floor(Math.random() * activeWeapons.length)];
+            let prevLevel = player.weapons[chosenWeapon]; player.weapons[chosenWeapon] = 8;
+            effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "✨ 모방 (COPY): " + chosenWeapon.toUpperCase() + " MAX!!", color: '#f1c40f', size: 28, vy: -1.5, life: 120 });
+            createParticles(player.x, player.y, '#f1c40f', 35, 1.5);
+            setTimeout(() => {
+                if (isGaming && player) {
+                    player.weapons[chosenWeapon] = prevLevel;
+                    effects.push({ type: 'text', x: player.x, y: player.y - 40, text: "모방 만료", color: '#bdc3c7', size: 16, vy: -1.0, life: 40 });
+                }
+            }, 8000);
+        }
+    }
+
+    function triggerPurple() {
+        if (player.clan !== 'gojo') { effects.push({ type: 'text', x: player.x, y: player.y - 40, text: "⚠️ 고죠 가문만 무하한의 술식을 다룰 수 있습니다.", color: '#ff4757', size: 14, vy: -1.0, life: 60 }); return; }
+        let actualCd = 3780; // 5400 * 0.7 (쿨다운 30% 상시 감소)
+        cooldowns.purple = actualCd; addShake(40);
+        effects.push({ type: 'text', x: player.x, y: player.y - 60, text: "🟣 허식 「자」 (무라사키) !!", color: '#8e44ad', size: 36, vy: -1.5, life: 100 });
+        let target = null; let minDist = 99999;
+        enemies.forEach(en => { if(isNaN(en.x) || isNaN(en.y)) return; let d = Math.hypot(player.x - en.x, player.y - en.y); if (d < minDist) { minDist = d; target = en; } });
+        let angle = 0; if (target) angle = Math.atan2(target.y - player.y, target.x - player.x);
+        projectiles.push({ x: player.x, y: player.y, vx: Math.cos(angle) * 14, vy: Math.sin(angle) * 14, speed: 14, r: 90, isPurple: true, life: 300, color: 'rgba(142, 68, 173, 0.9)' });
+    }
+
+    function triggerDomain() {
+        if (player.clan !== 'gojo') { effects.push({ type: 'text', x: player.x, y: player.y - 40, text: "⚠️ 고죠 가문만 무하한의 술식을 다룰 수 있습니다.", color: '#ff4757', size: 14, vy: -1.0, life: 60 }); return; }
+        let actualCd = 5040; // 7200 * 0.7 (쿨다운 30% 상시 감소)
+        cooldowns.domain = actualCd; domainTimer = 600; addShake(60);
+        effects.push({ type: 'text', x: canvas.width/2, y: canvas.height/2 - 100, text: "🤞 영역전개 : 무량공처", color: '#00a8ff', size: 50, vy: 0, life: 150 });
+    }
+
+    function showSukunaStyleSelection() {
+        isGaming = false;
+        const screen = document.getElementById('level-up-screen'); const container = document.getElementById('skill-options');
+        document.getElementById('auto-level-btn').style.display = 'none';
+        screen.querySelector('h2').innerText = "👹 보스의 술식 각성"; screen.querySelector('h2').style.color = "#ff4757"; screen.querySelector('h2').style.textShadow = "0 0 20px #ff4757";
+        document.getElementById('level-up-desc').innerText = "보스를 정화하고 특별한 힘을 획득했습니다. 각성할 능력을 고르세요."; container.innerHTML = '';
+
+        const opt1 = document.createElement('div'); opt1.className = 'skill-card';
+        opt1.innerHTML = `<span class="type-badge type-weapon" style="background:#ff4757;">참격</span><br><strong style="font-size:22px; color:#fff;">해(解 / Kai)</strong><br><br><small style="color:#bdc3c7; font-size:14px;">10초의 짧은 쿨타임.<br>시야 내 모든 몬스터의 에너지를 즉시 25% 삭감.</small>`;
+        opt1.addEventListener('click', () => { hasSukunaStyle = true; sukunaStyleType = "kai"; document.getElementById('skill-node-kai').classList.add('active'); screen.classList.remove('active'); isGaming = true; requestAnimationFrame(loop); });
+        
+        const opt2 = document.createElement('div'); opt2.className = 'skill-card';
+        opt2.innerHTML = `<span class="type-badge type-weapon" style="background:#c0392b;">공간 참격</span><br><strong style="font-size:22px; color:#fff;">세계참 (세계 베기)</strong><br><br><small style="color:#bdc3c7; font-size:14px;">60초의 쿨타임.<br>화면 상의 모든 일반 몬스터를 즉시 정화.</small>`;
+        opt2.addEventListener('click', () => { hasSukunaStyle = true; sukunaStyleType = "world"; document.getElementById('skill-node-world').classList.add('active'); screen.classList.remove('active'); isGaming = true; requestAnimationFrame(loop); });
+        
+        container.appendChild(opt1); container.appendChild(opt2); screen.classList.add('active');
+    }
+
+    function giveFushiguroStyle() { hasFushiguroStyle = true; document.getElementById('skill-node-mahoraga').classList.add('active'); showCustomAlert("☯️ [마허라 소환권 획득 성공]\n\n최강정령 마허라 소환권능을 획득했습니다!\n게임 중에 [R] 키를 눌러 소환할 수 있습니다."); }
+    function giveYutaStyle() { hasYutaStyle = true; document.getElementById('skill-node-rika').classList.add('active'); document.getElementById('skill-node-copy').classList.add('active'); showCustomAlert("💍 [특급 유타 술식 각성 완료]\n\n특급 원령 오리모토 리카 현현 소환[T] 및 술식 모방[Y] 권능을 각성하였습니다!"); }
+    function giveGojoStyle() {
+        hasGojoStyle = true;
+        if (player.clan === 'gojo') { document.getElementById('skill-node-purple').classList.add('active'); document.getElementById('skill-node-domain').classList.add('active'); showCustomAlert("♾️ [무하한 술식 각성 완료]\n\n무하한의 육안 계승자로서\n허식 「자」[F]와 영역전개 「무량공처」[G]를 다룰 수 있게 되었습니다!"); } 
+        else { showCustomAlert("♾️ [무하한 술식 획득]\n\n무하한의 힘을 보관함에 봉인했습니다.\n(오직 '고죠 가문'을 직접 계승하여 장착했을 때만 봉인이 해제됩니다!)"); }
+    }
+
+    class Player {
+        constructor() {
+            this.x = canvas.width / 2 || 400; this.y = canvas.height / 2 || 300; this.r = 16;
+            this.clan = save.currentFamily || 'sword'; let hpBonus = 0; let spdBonus = 0;
+            if (this.clan === 'shadow') spdBonus = 2.0;
+
+            let iSkills = (save.inherited && save.inherited.skills) ? save.inherited.skills : {};
+            let iWeps = (save.inherited && save.inherited.weapons) ? save.inherited.weapons : {};
+
+            this.maxHp = 100 + (save.hpLv * 12) + hpBonus + (iSkills.maxHpBonus || 0); this.hp = this.maxHp;
+            this.baseSpeed = 3.5 + (save.spdLv * 0.2) + spdBonus; this.baseAtk = 10 + (save.atkLv * 3);
+            this.atkMult = 1.0 + (iSkills.atkMultBonus || 0); this.speedBonus = (iSkills.spdBonus || 0); this.regenLv = (iSkills.regenLv || 0); this.magnetLv = (iSkills.magnetLv || 0); this.expMult = (iSkills.expMult || 1.0); this.hasNecro = (iSkills.hasNecro || false);
+            if (this.clan === 'shadow') this.magnetLv += 4;
+            if (this.clan === 'gojo') this.atkMult += 0.5; 
+
+            this.weapons = { slash: 1, blade: 0, arrow: 0, aoe: 0, nova: 0, mine: 0, meteor: 0 };
+            if (iWeps) { for (let k in iWeps) { if (typeof iWeps[k] === 'number') this.weapons[k] = iWeps[k]; } }
+            this.lastSlashFrame = 0; this.dashCooldown = 0; this.isDashing = 0; this.dashDx = 0; this.dashDy = 0;
+            
+            this.shieldActive = false;
+            this.shieldTimer = 0;
+        }
+
+        get atk() { let mult = this.atkMult; if (feverTimer > 0) mult *= 1.5; if (awakeTimer > 0) mult *= 2.0; return this.baseAtk * mult; }
+        get speed() { let spd = this.baseSpeed + this.speedBonus; if (feverTimer > 0) spd += 2.5; if (awakeTimer > 0) spd += 3.0; return spd; }
+        get magnetRange() { if (feverTimer > 0 || awakeTimer > 0) return 9999; return 80 + (this.magnetLv * 50); }
+
+        update() {
+            if (isNaN(this.x) || this.x < 0 || this.x > canvas.width) this.x = canvas.width / 2 || 400;
+            if (isNaN(this.y) || this.y < 0 || this.y > canvas.height) this.y = canvas.height / 2 || 300;
+
+            if (this.clan === 'gojo') {
+                if (!this.shieldActive) {
+                    this.shieldTimer++;
+                    if (this.shieldTimer >= 420) { 
+                        this.shieldActive = true;
+                        this.shieldTimer = 0;
+                        effects.push({ type: 'text', x: this.x, y: this.y - 30, text: "🛡️ 무하한 장벽 전개", color: '#00a8ff', size: 15, vy: -1.0, life: 30 });
+                    }
+                }
+            }
+
+            if (this.dashCooldown > 0) this.dashCooldown--;
+            if (this.isDashing > 0) {
+                this.x += this.dashDx * 15; this.y += this.dashDy * 15; this.isDashing--;
+                afterimages.push({ x: this.x, y: this.y, life: 10, r: this.r, color: CLANS[this.clan] ? CLANS[this.clan].color : '#fff' });
+            } else {
+                let dx = 0; let dy = 0;
+                if (keys['ArrowUp'] || keys['KeyW']) dy -= 1; if (keys['ArrowDown'] || keys['KeyS']) dy += 1;
+                if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1; if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+                
+                if (dx !== 0 || dy !== 0) {
+                    let len = Math.hypot(dx, dy); dx /= len; dy /= len; this.x += dx * this.speed; this.y += dy * this.speed;
+                    if (keys['Space'] && this.dashCooldown <= 0) { this.isDashing = 8; this.dashDx = dx; this.dashDy = dy; this.dashCooldown = 90; createParticles(this.x, this.y, '#fff', 15, 2); }
+                }
+            }
+
+            this.x = Math.max(this.r, Math.min(canvas.width - this.r, this.x)); this.y = Math.max(this.r, Math.min(canvas.height - this.r, this.y));
+            let slashCooldown = Math.max(6, 30 - this.weapons.slash * 4); if (this.clan === 'sword') slashCooldown /= 2; if (feverTimer > 0) slashCooldown /= 2; if (awakeTimer > 0) slashCooldown /= 3; 
+
+            if (this.weapons.slash > 0 && frameCount - this.lastSlashFrame >= slashCooldown) {
+                let target = null, minDist = 140 + (this.weapons.slash * 8); 
+                enemies.forEach(en => { if(isNaN(en.x) || isNaN(en.y)) return; let d = Math.hypot(this.x - en.x, this.y - en.y); if (d < minDist) { minDist = d; target = en; } });
+                if (target) {
+                    let isCrit = Math.random() < (this.clan === 'dopamine' ? 0.6 : (awakeTimer > 0 ? 0.4 : 0.1));
+                    let dmg = this.atk * 1.5 * (this.clan === 'sword' ? 2.0 : 1.0);
+                    if (isCrit) dmg *= ((this.clan === 'dopamine' && awakeTimer > 0) ? 10.0 : 4.0);
+                    target.hp -= dmg; popDamage(target.x, target.y, dmg, isCrit);
+                    if(isCrit && this.clan === 'dopamine') triggerDopamineExplosion(target.x, target.y);
+                    effects.push({ type: 'slash', x1: this.x, y1: this.y, x2: target.x, y2: target.y, life: 6 });
+                    this.lastSlashFrame = frameCount; if (awakeTimer <= 0) awakeGauge = Math.min(maxAwakeGauge, awakeGauge + 0.1);
+                }
+            }
+
+            let arrowCd = Math.max(12, 50 - this.weapons.arrow * 6); if (feverTimer > 0) arrowCd /= 2; if (awakeTimer > 0) arrowCd /= 3;
+            if (this.weapons.arrow > 0 && frameCount % arrowCd === 0) {
+                let closest = null, dist = 600;
+                enemies.forEach(en => { if(isNaN(en.x) || isNaN(en.y)) return; let d = Math.hypot(this.x - en.x, this.y - en.y); if (d < dist) { dist = d; closest = en; } });
+                if (closest) projectiles.push({ x: this.x, y: this.y, target: closest, speed: 14, r: 4, color: '#f1c40f', dmgMult: 2.2 });
+            }
+
+            if (this.weapons.nova > 0 && frameCount % Math.max(25, 90 - this.weapons.nova * 8) === 0) {
+                for(let i=0; i<8; i++) { let angle = (Math.PI * 2 / 8) * i; projectiles.push({ x: this.x, y: this.y, vx: Math.cos(angle)*9, vy: Math.sin(angle)*9, speed: 9, r: 6, isNova: true, life: 75, color: '#00d2d3' }); }
+            }
+            if (this.weapons.mine > 0 && frameCount % Math.max(18, 70 - this.weapons.mine * 6) === 0) { mines.push({ x: this.x, y: this.y, life: 300, radius: 50 + this.weapons.mine*8 }); }
+            if (this.weapons.meteor > 0 && frameCount % Math.max(35, 110 - this.weapons.meteor * 12) === 0) {
+                if(enemies.length > 0) { let target = enemies[Math.floor(Math.random() * enemies.length)]; if(target && !isNaN(target.x)) meteors.push({ x: target.x, y: -100, targetX: target.x, targetY: target.y, radius: 80 + this.weapons.meteor * 15 }); }
+            }
+            if (this.regenLv > 0 && frameCount % 60 === 0) this.hp = Math.min(this.maxHp, this.hp + this.regenLv * 2);
+        }
+
+        draw() {
+            if (this.weapons.aoe > 0) {
+                ctx.save(); let aoeR = 80 + this.weapons.aoe * 18; ctx.beginPath(); ctx.arc(this.x, this.y, Math.max(1, aoeR), 0, Math.PI*2);
+                ctx.fillStyle = 'rgba(52, 152, 219, 0.1)'; ctx.fill(); ctx.strokeStyle = 'rgba(52, 152, 219, 0.3)'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+            }
+            ctx.save(); ctx.fillStyle = CLANS[this.clan] ? CLANS[this.clan].color : '#fff'; 
+            if (awakeTimer > 0) { ctx.shadowBlur = 35; ctx.shadowColor = '#00d2d3'; ctx.fillStyle = (frameCount % 4 < 2) ? '#ffffff' : '#00d2d3'; } 
+            else { ctx.shadowBlur = feverTimer > 0 ? 30 : 20; ctx.shadowColor = feverTimer > 0 ? '#f1c40f' : ctx.fillStyle; }
+            ctx.beginPath(); ctx.arc(this.x, this.y, Math.max(1, this.r), 0, Math.PI*2); ctx.fill(); ctx.restore();
+
+            if (this.clan === 'gojo' && this.shieldActive) {
+                ctx.save(); ctx.strokeStyle = 'rgba(0, 168, 255, 0.6)'; ctx.lineWidth = 2.5; ctx.shadowBlur = 15; ctx.shadowColor = '#00a8ff'; ctx.beginPath(); ctx.arc(this.x, this.y, this.r + 10, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+            }
+
+            if (this.dashCooldown > 0) {
+                ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(this.x - 15, this.y + 20, 30, 2);
+                ctx.fillStyle = '#fff'; ctx.fillRect(this.x - 15, this.y + 20, 30 * Math.max(0, 1 - this.dashCooldown/90), 2);
+            }
+            ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(this.x - 20, this.y - 25, 40, 5);
+            ctx.fillStyle = '#2ecc71'; ctx.fillRect(this.x - 20, this.y - 25, 40 * Math.max(0, this.hp / this.maxHp), 5);
+        }
+    }
+
+    // ==========================================
+    // 5. 게임 엔진 루프 및 드롭 시스템
+    // ==========================================
+    window.startGame = function(selectedMode) {
+        try {
+            resizeCanvas(); gameMode = selectedMode || "sukuna"; document.getElementById('menu-screen').classList.remove('active'); isGaming = true;
+            player = new Player(); enemies = []; projectiles = []; gems = []; effects = []; mines = []; meteors = []; minions = []; particles = []; afterimages = [];
+            activeMahoraga = null; activeRika = null; cooldowns = { kai: 0, world: 0, mahoraga: 0, rika: 0, copy: 0, purple: 0, domain: 0 }; domainTimer = 0;
+            soulstonesInGame = 0; totalKills = 0; combo = 0; comboTimer = 0; screenShake = 0; level = 1; exp = 0; nextExp = 5; frameCount = 0; gameTimer = 0; pendingLevelUps = 0; currentWave = 1; feverTimer = 0; awakeGauge = 0; awakeTimer = 0;
+            
+            updateUI(); 
+            document.getElementById('level-display').innerText = `Level 1`; 
+            document.getElementById('exp-bar').style.width = "0%"; 
+            document.getElementById('awake-bar').style.width = "0%"; 
+            document.getElementById('awake-notice').style.display = "none";
+            
+            if (player.clan === 'gojo') { player.shieldActive = true; }
+            requestAnimationFrame(loop);
+        } catch (e) { showCustomAlert("초기화 중 오류 복구 완료."); save = JSON.parse(JSON.stringify(defaultSave)); saveGame(); updateUI(); }
+    }
+
+    // [제논의 역설 완벽 수리 - 경험치 흡수 100% 보장 로직]
+    function checkGemsCollection() {
+        for (let i = gems.length - 1; i >= 0; i--) {
+            let g = gems[i]; if(isNaN(g.x) || isNaN(g.y)) { gems.splice(i,1); continue; }
+            ctx.save(); 
+            if (g.isLuckyBox) { let hue = (frameCount * 5) % 360; ctx.shadowBlur = 15; ctx.shadowColor = "hsl(" + hue + ", 100%, 50%)"; ctx.fillStyle = "hsl(" + hue + ", 100%, 50%)"; ctx.beginPath(); ctx.arc(g.x, g.y, 8, 0, Math.PI*2); ctx.fill(); } 
+            else { ctx.shadowBlur = 10; ctx.shadowColor = '#00cb84'; ctx.fillStyle = '#00cb84'; ctx.beginPath(); ctx.arc(g.x, g.y, 5, 0, Math.PI*2); ctx.fill(); }
+            ctx.restore();
+
+            let dist = Math.hypot(player.x - g.x, player.y - g.y);
+            if (dist < player.magnetRange) {
+                let angle = Math.atan2(player.y - g.y, player.x - g.x);
+                let gemSpeed = 15 + player.speed; 
+                g.x += Math.cos(angle) * gemSpeed;
+                g.y += Math.sin(angle) * gemSpeed;
+                
+                if(Math.hypot(player.x - g.x, player.y - g.y) < 30) { 
+                    if (g.isLuckyBox) { feverTimer = 300; addShake(10); effects.push({ type: 'text', x: player.x, y: player.y - 50, text: "🔥 DOPAMINE FEVER!! 🔥", color: '#f1c40f', size: 28, vy: -1.5, life: 60 }); }
+                    // 등급에 따라 배율이 적용된 경험치 가산
+                    let gain = (g.isLuckyBox ? 5 : 1) * player.expMult * (feverTimer > 0 ? 3.0 : 1.0) * (g.expMult || 1);
+                    exp += gain; gems.splice(i, 1); 
+                    
+                    while (exp >= nextExp) { exp -= nextExp; pendingLevelUps++; } 
+                    document.getElementById('exp-bar').style.width = Math.min(100, (exp/nextExp)*100) + "%"; 
+                }
+            }
+        }
+    }
+
+    function handleEnemyDeath(en) {
+        totalKills++; combo++; comboTimer = 180;
+        let cData = CLANS[player.clan] || CLANS.sword;
+        createParticles(en.x, en.y, en.isBoss ? '#ff4757' : cData.color, en.isBoss ? 45 : 8);
+        
+        if (awakeTimer <= 0) {
+            awakeGauge = Math.min(maxAwakeGauge, awakeGauge + (en.isBoss ? 20 : 1.5));
+            document.getElementById('awake-bar').style.width = awakeGauge + "%";
+            if (awakeGauge >= maxAwakeGauge) document.getElementById('awake-notice').style.display = "block";
+        }
+
+        if (combo % 40 === 0) {
+            soulstonesInGame += 3;
+            effects.push({ type: 'text', x: player.x, y: player.y - 35, text: "🔥 " + combo + " COMBO Bonus 💎+3", color: '#f1c40f', size: 18, vy: -1.5, life: 50 });
+        }
+
+        if (player.clan === 'dopamine' && Math.random() < 0.35) triggerDopamineExplosion(en.x, en.y);
+
+        if (en.isBoss) {
+            addShake(20); 
+            // [상향 보상] 특급 정벌 성공 시 영혼석 대폭 지급 (60% 확률로 10개, 40% 확률로 20개 영혼석)
+            let bossSoulstones = Math.random() < 0.6 ? 10 : 20;
+            soulstonesInGame += bossSoulstones; 
+            
+            pendingLevelUps += 3;
+            effects.push({ type: 'text', x: en.x, y: en.y, text: "특급 정화 완료! 💎+" + bossSoulstones + " 렙업!", color: '#ff4757', size: 24, vy: -1.5, life: 80 });
+            gems.push({ x: en.x, y: en.y, isLuckyBox: true, expMult: 5 });
+
+            if (en.isSukuna) { if (Math.random() < 0.5) showSukunaStyleSelection(); if (Math.random() < 0.5) giveFushiguroStyle(); }
+            if (en.isRikaBoss) giveYutaStyle();
+            if (en.isGojo) { if (Math.random() < 0.5) giveGojoStyle(); }
+
+        } else if (en.isGoblin) {
+            addShake(15); soulstonesInGame += 5;
+            effects.push({ type: 'text', x: en.x, y: en.y, text: "💰 황금 잭팟!!", color: '#f1c40f', size: 26, vy: -1.5, life: 60 });
+            for(let i=0; i<3; i++) gems.push({ x: en.x + (Math.random()*40-20), y: en.y + (Math.random()*40-20), isLuckyBox: true, expMult: 3 });
+        } else {
+            // [등급별 영혼석 드롭 확률 연동 적용 완료]
+            let dropChance = en.soulstoneChance || 0.10;
+            let dropCount = en.soulstoneCount || 1;
+            if (Math.random() < dropChance) {
+                soulstonesInGame += dropCount;
+                effects.push({ type: 'text', x: en.x, y: en.y - 10, text: "💎+" + dropCount, color: '#00cb84', size: 14, vy: -1.0, life: 30 });
+            }
+            gems.push({ x: en.x, y: en.y, isLuckyBox: Math.random() < 0.015, expMult: en.expMult || 1.0 });
+
+            let maxMinions = (player.clan === 'necromancer' || player.hasNecro) ? 5 : 0; 
+            if ((player.clan === 'necromancer' || player.hasNecro) && minions.length < maxMinions && Math.random() < 0.8) {
+                minions.push({ x: en.x, y: en.y, hp: 150 + level*15, maxHp: 150 + level*15, r: 14, speed: 3.5 });
+                createParticles(en.x, en.y, '#6c5ce7', 15);
+            }
+        }
+    }
+
+    // 블랙스크린 파괴 완전 방어막 메인 루프
+    function loop() {
+        if (!isGaming) return;
+        
+        try {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (domainTimer > 0) {
+                domainTimer--; ctx.fillStyle = 'rgba(0, 10, 30, 0.4)'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                if (frameCount % 5 === 0) createParticles(Math.random()*canvas.width, Math.random()*canvas.height, '#00a8ff', 2, 0);
+            } else {
+                ctx.fillStyle = '#050508'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.strokeStyle = awakeTimer > 0 ? 'rgba(0, 210, 211, 0.04)' : 'rgba(255, 255, 255, 0.015)'; ctx.lineWidth = 1;
+                let offsetX = (player.x * 0.2) % 60; let offsetY = (player.y * 0.2) % 60;
+                if(!isNaN(offsetX) && !isNaN(offsetY)) {
+                    for (let x = -offsetX; x < canvas.width; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+                    for (let y = -offsetY; y < canvas.height; y += 60) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+                }
+            }
+
+            ctx.save();
+            if (screenShake > 0.1 && !isNaN(screenShake)) { ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake); screenShake *= 0.88; }
+
+            frameCount++;
+            if (frameCount % 60 === 0) { 
+                gameTimer++; 
+                if (cooldowns.kai > 0) cooldowns.kai -= 60; if (cooldowns.world > 0) cooldowns.world -= 60; if (cooldowns.mahoraga > 0) cooldowns.mahoraga -= 60; if (cooldowns.rika > 0) cooldowns.rika -= 60; if (cooldowns.copy > 0) cooldowns.copy -= 60; if (cooldowns.purple > 0) cooldowns.purple -= 60; if (cooldowns.domain > 0) cooldowns.domain -= 60;
+                
+                if (hasSukunaStyle) { if (sukunaStyleType === "kai") document.getElementById('cd-kai').innerText = cooldowns.kai > 0 ? Math.ceil(cooldowns.kai / 60) + "s" : "READY"; else if (sukunaStyleType === "world") document.getElementById('cd-world').innerText = cooldowns.world > 0 ? Math.ceil(cooldowns.world / 60) + "s" : "READY"; }
+                if (hasFushiguroStyle) document.getElementById('cd-mahoraga').innerText = cooldowns.mahoraga > 0 ? Math.ceil(cooldowns.mahoraga / 60) + "s" : "READY";
+                if (hasYutaStyle) { document.getElementById('cd-rika').innerText = cooldowns.rika > 0 ? Math.ceil(cooldowns.rika / 60) + "s" : "READY"; document.getElementById('cd-copy').innerText = cooldowns.copy > 0 ? Math.ceil(cooldowns.copy / 60) + "s" : "READY"; }
+                if (hasGojoStyle) {
+                    if (player.clan === 'gojo') { 
+                        document.getElementById('cd-purple').style.display = "block"; document.getElementById('cd-domain').style.display = "block"; 
+                        document.getElementById('cd-purple').innerText = cooldowns.purple > 0 ? Math.ceil(cooldowns.purple / 60) + "s" : "READY"; 
+                        document.getElementById('cd-domain').innerText = cooldowns.domain > 0 ? Math.ceil(cooldowns.domain / 60) + "s" : "READY"; 
+                    } else { 
+                        document.getElementById('skill-node-purple').classList.remove('active'); document.getElementById('skill-node-domain').classList.remove('active'); 
+                    }
+                }
+            }
+            
+            currentWave = Math.floor(gameTimer / 30) + 1; 
+            let min = String(Math.floor(gameTimer/60)).padStart(2,'0'); let sec = String(gameTimer%60).padStart(2,'0');
+            document.getElementById('wave-display').innerText = "WAVE " + currentWave + " 💀 무한 진행 중 (" + min + ":" + sec + ")";
+
+            if (feverTimer > 0) { feverTimer--; document.getElementById('fever-overlay').style.display = 'block'; if (feverTimer <= 0) document.getElementById('fever-overlay').style.display = 'none'; }
+
+            if (awakeTimer > 0) {
+                awakeTimer--; document.getElementById('awake-notice').style.display = "none"; document.getElementById('awake-bar').style.width = ((awakeTimer / awakeDuration) * 100) + "%"; addShake(1.5); 
+                if (frameCount % 3 === 0) createParticles(player.x, player.y, '#00d2d3', 2, 0.5);
+
+                if (player.clan === 'sword') {
+                    for (let i = 0; i < 4; i++) {
+                        let angle = (frameCount * 0.15) + (Math.PI * 2 / 4) * i; let swordX = player.x + Math.cos(angle) * 110; let swordY = player.y + Math.sin(angle) * 110;
+                        if(isNaN(swordX) || isNaN(swordY)) continue;
+                        ctx.save(); ctx.shadowBlur = 15; ctx.shadowColor = '#fff'; ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.beginPath(); ctx.arc(swordX, swordY, 8, 0, Math.PI*2); ctx.fill(); ctx.restore();
+                        enemies.forEach(en => { if(isNaN(en.x)) return; if (Math.hypot(swordX - en.x, swordY - en.y) < 30 + en.r) { let spinDmg = player.atk * 1.5; en.hp -= spinDmg; if(frameCount%10===0) popDamage(en.x, en.y, spinDmg, true); } });
+                    }
+                } else if (player.clan === 'shadow') {
+                    if (frameCount % 20 === 0 && enemies.length > 0) {
+                        let target = enemies[Math.floor(Math.random() * enemies.length)];
+                        if(target && !isNaN(target.x)) { effects.push({ type: 'slash', x1: player.x, y1: player.y, x2: target.x, y2: target.y, life: 10 }); target.hp -= player.atk * 4; popDamage(target.x, target.y, player.atk * 4, true); }
+                    }
+                } else if (player.clan === 'necromancer') {
+                    if (frameCount % 30 === 0 && enemies.length > 0) {
+                        let target = enemies[Math.floor(Math.random() * enemies.length)];
+                        if(target && !isNaN(target.x)) { createParticles(target.x, target.y, '#8e44ad', 15, 1.5); target.hp -= player.atk * 5; popDamage(target.x, target.y, player.atk * 5, true); }
+                    }
+                } else if (player.clan === 'dopamine') {
+                    if (frameCount % 5 === 0) createParticles(player.x + (Math.random()*400-200), player.y + (Math.random()*400-200), "hsl(" + (Math.random()*360) + ", 100%, 50%)", 3, 2);
+                }
+            }
+
+            if (comboTimer > 0) { if (feverTimer <= 0 && awakeTimer <= 0) comboTimer--; if (comboTimer <= 0) combo = 0; }
+
+            player.update(); player.draw();
+
+            if (activeMahoraga) {
+                activeMahoraga.activeTimer--; activeMahoraga.법륜각도 += 0.04; activeMahoraga.adaptationProgress = (1800 - activeMahoraga.activeTimer) / 1800;
+                let mTarget = null; let mMinDist = 9999;
+                enemies.forEach(en => { if(isNaN(en.x)) return; let d = Math.hypot(activeMahoraga.x - en.x, activeMahoraga.y - en.y); if (d < mMinDist) { mMinDist = d; mTarget = en; } });
+
+                if (mTarget) {
+                    let angle = Math.atan2(mTarget.y - activeMahoraga.y, mTarget.x - activeMahoraga.x); activeMahoraga.x += Math.cos(angle) * activeMahoraga.speed; activeMahoraga.y += Math.sin(angle) * activeMahoraga.speed;
+                    if (Math.hypot(activeMahoraga.x - mTarget.x, activeMahoraga.y - mTarget.y) < activeMahoraga.r + mTarget.r) { let mDmg = player.atk * 2.5; mTarget.hp -= mDmg; if (frameCount % 10 === 0) { popDamage(mTarget.x, mTarget.y, mDmg, true); addShake(3); createParticles(mTarget.x, mTarget.y, '#9b59b6', 12); } }
+                } else {
+                    let angle = Math.atan2(player.y - activeMahoraga.y, player.x - activeMahoraga.x); if (Math.hypot(player.x - activeMahoraga.x, player.y - activeMahoraga.y) > 80) { activeMahoraga.x += Math.cos(angle) * activeMahoraga.speed; activeMahoraga.y += Math.sin(angle) * activeMahoraga.speed; }
+                }
+
+                if(!isNaN(activeMahoraga.x)) {
+                    ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = activeMahoraga.adaptationProgress >= 0.5 ? '#2ecc71' : '#9b59b6'; ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(activeMahoraga.x, activeMahoraga.y, Math.max(1, activeMahoraga.r + 12), 0, Math.PI*2); ctx.stroke();
+                    for (let j = 0; j < 8; j++) { let sAngle = activeMahoraga.법륜각도 + (Math.PI * 2 / 8) * j; ctx.beginPath(); ctx.moveTo(activeMahoraga.x, activeMahoraga.y); ctx.lineTo(activeMahoraga.x + Math.cos(sAngle)*(activeMahoraga.r + 12), activeMahoraga.y + Math.sin(sAngle)*(activeMahoraga.r + 12)); ctx.stroke(); }
+                    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(activeMahoraga.x, activeMahoraga.y, Math.max(1, activeMahoraga.r), 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#f1c40f'; ctx.font = "bold 11px Arial"; ctx.textAlign = "center"; ctx.fillText(activeMahoraga.adaptationProgress >= 0.5 ? "완벽 적응 (무력화)" : "적응 중 " + Math.floor(activeMahoraga.adaptationProgress*100) + "%", activeMahoraga.x, activeMahoraga.y - activeMahoraga.r - 20);
+                    ctx.restore();
+                }
+                if (activeMahoraga.activeTimer <= 0) { createParticles(activeMahoraga.x, activeMahoraga.y, '#9b59b6', 30); activeMahoraga = null; }
+            }
+
+            if (activeRika) {
+                activeRika.activeTimer--; let rTarget = null; let rMinDist = 9999;
+                enemies.forEach(en => { if(isNaN(en.x)) return; let d = Math.hypot(activeRika.x - en.x, activeRika.y - en.y); if (d < rMinDist) { rMinDist = d; rTarget = en; } });
+
+                if (rTarget) {
+                    let angle = Math.atan2(rTarget.y - activeRika.y, rTarget.x - activeRika.x); activeRika.x += Math.cos(angle) * activeRika.speed; activeRika.y += Math.sin(angle) * activeRika.speed;
+                    if (Math.hypot(activeRika.x - rTarget.x, activeRika.y - rTarget.y) < activeRika.r + rTarget.r) { let rDmg = player.atk * 3.5; rTarget.hp -= rDmg; if (frameCount % 8 === 0) { popDamage(rTarget.x, rTarget.y, rDmg, true); addShake(4); createParticles(rTarget.x, rTarget.y, '#ff6b81', 10); } }
+                } else {
+                    let angle = Math.atan2(player.y - activeRika.y, player.x - activeRika.x); if (Math.hypot(player.x - activeRika.x, player.y - activeRika.y) > 70) { activeRika.x += Math.cos(angle) * activeRika.speed; activeRika.y += Math.sin(angle) * activeRika.speed; }
+                }
+
+                if(!isNaN(activeRika.x)) {
+                    ctx.save(); ctx.shadowBlur = 25; ctx.shadowColor = '#ff4757'; ctx.fillStyle = 'rgba(255, 71, 87, 0.85)'; ctx.beginPath(); ctx.arc(activeRika.x, activeRika.y, Math.max(1, activeRika.r), 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#00d2d3'; ctx.beginPath(); ctx.arc(activeRika.x - 8, activeRika.y - 4, 4, 0, Math.PI*2); ctx.arc(activeRika.x + 8, activeRika.y - 4, 4, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#ffffff'; ctx.font = "bold 11px Arial"; ctx.textAlign = "center"; ctx.fillText("리카 현현 " + Math.ceil(activeRika.activeTimer/60) + "s", activeRika.x, activeRika.y - activeRika.r - 10);
+                    ctx.restore();
+                }
+
+                if (activeRika.activeTimer <= 5 && !activeRika.beamFired) {
+                    activeRika.beamFired = true; addShake(45); effects.push({ type: 'text', x: player.x, y: player.y - 65, text: "💖 오직 너만을 위한 순애빔 !!! 💖", color: '#ff4757', size: 30, vy: -1.5, life: 100 }); createParticles(activeRika.x, activeRika.y, '#ff4757', 60, 2);
+                    effects.push({ type: 'slash', x1: 0, y1: player.y, x2: canvas.width, y2: player.y, life: 60, customColor: 'rgba(255, 71, 87, 0.95)' });
+                    enemies.forEach(en => { if(isNaN(en.x)) return; let beamDmg = player.atk * 40; en.hp -= beamDmg; popDamage(en.x, en.y, beamDmg, true); createParticles(en.x, en.y, '#ff4757', 15); });
+                }
+                if (activeRika.activeTimer <= 0) activeRika = null; 
+            }
+
+            if (combo > 5) { ctx.fillStyle = '#ff4757'; ctx.font = "italic 900 " + (24 + Math.min(combo/2, 25)) + "px Arial"; ctx.textAlign = "center"; ctx.fillText(combo + " CHAIN COMBO!", canvas.width / 2, 100); ctx.textAlign = "left"; }
+
+            for (let i = afterimages.length - 1; i >= 0; i--) {
+                let img = afterimages[i]; if(isNaN(img.x)) { afterimages.splice(i,1); continue; }
+                ctx.fillStyle = img.color; ctx.globalAlpha = Math.max(0, Math.min(1, img.life / 20)); ctx.beginPath(); ctx.arc(img.x, img.y, Math.max(1, img.r), 0, Math.PI*2); ctx.fill();
+                ctx.globalAlpha = 1.0; img.life--; if (img.life <= 0) afterimages.splice(i, 1);
+            }
+
+            for (let i = minions.length - 1; i >= 0; i--) {
+                let m = minions[i], target = null, minDist = 9999;
+                if(isNaN(m.x)) { minions.splice(i, 1); continue; }
+                enemies.forEach(en => { if(isNaN(en.x)) return; let d = Math.hypot(m.x - en.x, m.y - en.y); if (d < minDist) { minDist = d; target = en; } });
+                if (target) { let angle = Math.atan2(target.y - m.y, target.x - m.x); m.x += Math.cos(angle) * m.speed; m.y += Math.sin(angle) * m.speed; if (Math.hypot(m.x - target.x, m.y - target.y) < m.r + target.r) { let dmg = player.atk * 3.0; target.hp -= dmg; m.hp -= 3; if(frameCount % 12 === 0) popDamage(target.x, target.y, dmg); } } 
+                else { let angle = Math.atan2(player.y - m.y, player.x - m.x); if (Math.hypot(player.x - m.x, player.y - m.y) > 50) { m.x += Math.cos(angle) * m.speed; m.y += Math.sin(angle) * m.speed; } }
+                ctx.save(); ctx.shadowBlur = 10; ctx.shadowColor = '#6c5ce7'; ctx.fillStyle = '#2c3e50'; ctx.beginPath(); ctx.arc(m.x, m.y, Math.max(1, m.r), 0, Math.PI*2); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(m.x - 10, m.y - m.r - 8, 20, 3); ctx.fillStyle = '#6c5ce7'; ctx.fillRect(m.x - 10, m.y - m.r - 8, 20 * Math.max(0, m.hp / m.maxHp), 3); ctx.restore();
+                if (m.hp <= 0) { createParticles(m.x, m.y, '#2c3e50', 15); minions.splice(i, 1); }
+            }
+
+            if (player.weapons.blade > 0) {
+                let angle = frameCount * 0.07; let radius = 70 + (player.weapons.blade * 6);
+                for(let i=0; i<player.weapons.blade; i++) {
+                    let offset = angle + (Math.PI * 2 / player.weapons.blade) * i; let bx = player.x + Math.cos(offset) * radius; let by = player.y + Math.sin(offset) * radius;
+                    if(isNaN(bx)) continue;
+                    ctx.fillStyle = '#ff6b81'; ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI*2); ctx.fill();
+                    enemies.forEach(en => { if(isNaN(en.x)) return; if (Math.hypot(bx - en.x, by - en.y) < 18 + en.r) { let dmg = player.atk * 0.4; en.hp -= dmg; if(frameCount%20===0) popDamage(en.x, en.y, dmg); } });
+                }
+            }
+
+            for(let i = mines.length - 1; i >= 0; i--) {
+                let m = mines[i]; if(isNaN(m.x)) { mines.splice(i,1); continue; }
+                ctx.fillStyle = '#ff6b6b'; ctx.beginPath(); ctx.arc(m.x, m.y, 5, 0, Math.PI*2); ctx.fill(); let triggered = false;
+                enemies.forEach(en => {
+                    if(isNaN(en.x)) return;
+                    if (!triggered && Math.hypot(m.x - en.x, m.y - en.y) < 18 + en.r) {
+                        triggered = true; addShake(6); createParticles(m.x, m.y, '#ff4757', 15);
+                        ctx.beginPath(); ctx.arc(m.x, m.y, Math.max(1, m.radius), 0, Math.PI*2); let grad = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, Math.max(1, m.radius)); grad.addColorStop(0, 'rgba(255, 255, 255, 0.8)'); grad.addColorStop(0.3, 'rgba(235, 77, 75, 0.6)'); grad.addColorStop(1, 'rgba(235, 77, 75, 0)'); ctx.fillStyle = grad; ctx.fill();
+                        enemies.forEach(e2 => { if(isNaN(e2.x)) return; if(Math.hypot(m.x - e2.x, m.y - e2.y) < m.radius) { let dmg = player.atk * 3.5; e2.hp -= dmg; popDamage(e2.x, e2.y, dmg, true); } });
+                    }
+                });
+                m.life--; if (triggered || m.life <= 0) mines.splice(i, 1);
+            }
+
+            for(let i = meteors.length - 1; i >= 0; i--) {
+                let m = meteors[i]; if(isNaN(m.targetX)) { meteors.splice(i,1); continue; }
+                m.y += 16; ctx.fillStyle = '#ffa502'; ctx.beginPath(); ctx.arc(m.targetX, m.y, 15, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = 'rgba(255, 165, 2, 0.5)'; ctx.beginPath(); ctx.arc(m.targetX, m.y-25, 10, 0, Math.PI*2); ctx.fill();
+                if (m.y >= m.targetY) {
+                    addShake(12); ctx.beginPath(); ctx.arc(m.targetX, m.targetY, Math.max(1, m.radius), 0, Math.PI*2); let grad = ctx.createRadialGradient(m.targetX, m.targetY, 0, m.targetX, m.targetY, Math.max(1, m.radius)); grad.addColorStop(0, 'rgba(255, 255, 255, 0.9)'); grad.addColorStop(0.3, 'rgba(255, 165, 2, 0.7)'); grad.addColorStop(1, 'rgba(255, 165, 2, 0)'); ctx.fillStyle = grad; ctx.fill(); createParticles(m.targetX, m.targetY, '#ffa502', 25, 3);
+                    enemies.forEach(e => { if(isNaN(e.x)) return; if(Math.hypot(m.targetX - e.x, m.targetY - e.y) < m.radius) { let dmg = player.atk * 6.0; e.hp -= dmg; popDamage(e.x, e.y, dmg, true); } }); meteors.splice(i, 1);
+                } else { ctx.strokeStyle = 'rgba(255, 165, 2, 0.3)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.targetX, m.targetY, Math.max(1, m.radius), 0, Math.PI*2); ctx.stroke(); }
+            }
+
+            for(let i = projectiles.length - 1; i >= 0; i--) {
+                let p = projectiles[i]; if(isNaN(p.x)) { projectiles.splice(i,1); continue; }
+                if (p.isPurple) {
+                    p.x += p.vx; p.y += p.vy; p.life--; if(p.life <= 0) { projectiles.splice(i, 1); continue; }
+                    ctx.save(); ctx.shadowBlur = 30; ctx.shadowColor = '#8e44ad'; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.r), 0, Math.PI*2); ctx.fill(); ctx.restore();
+                    enemies.forEach(en => { if(isNaN(en.x)) return; if (Math.hypot(p.x - en.x, p.y - en.y) < p.r + en.r) { en.hp = 0; popDamage(en.x, en.y, 999999, true); } });
+                } else if (p.isNova) {
+                    p.x += p.vx; p.y += p.vy; p.life--; if(p.life <= 0) { projectiles.splice(i, 1); continue; }
+                    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.r), 0, Math.PI*2); ctx.fill();
+                    enemies.forEach(en => { if(isNaN(en.x)) return; if (Math.hypot(p.x - en.x, p.y - en.y) < 15 + en.r) { let dmg = player.atk * 1.8; en.hp -= dmg; popDamage(en.x, en.y, dmg); p.life = 0; } });
+                } else {
+                    if (!p.target || p.target.hp <= 0) { projectiles.splice(i, 1); continue; }
+                    let angle = Math.atan2(p.target.y - p.y, p.target.x - p.x); p.x += Math.cos(angle) * p.speed; p.y += Math.sin(angle) * p.speed;
+                    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.r), 0, Math.PI*2); ctx.fill();
+                    if (Math.hypot(p.x - p.target.x, p.y - p.target.y) < 15 + p.target.r) { let dmg = player.atk * p.dmgMult; p.target.hp -= dmg; popDamage(p.target.x, p.target.y, dmg); projectiles.splice(i, 1); }
+                }
+            }
+
+            for(let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i]; if(isNaN(p.x)) { particles.splice(i,1); continue; }
+                p.x += p.vx; p.y += p.vy; p.life--; ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 30));
+                ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, p.size), 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1.0; if(p.life <= 0) particles.splice(i, 1);
+            }
+
+            for(let i = effects.length - 1; i >= 0; i--) {
+                let ef = effects[i]; if(isNaN(ef.y) && isNaN(ef.y1)) { effects.splice(i,1); continue; }
+                ctx.save(); 
+                if (ef.type === 'slash') { 
+                    let alpha = Math.max(0, Math.min(1, ef.life / 6)); ctx.strokeStyle = ef.customColor || "rgba(255,255,255," + alpha + ")"; ctx.lineWidth = ef.customColor ? 20 : 2.5; 
+                    ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke(); 
+                } else { 
+                    let speedY = typeof ef.vy === 'number' ? ef.vy : -1.0; ef.y += speedY; ctx.fillStyle = ef.color || '#fff'; let size = ef.size || 20;
+                    ctx.font = "bold " + size + "px Arial"; ctx.globalAlpha = Math.max(0, Math.min(1, ef.life / 15)); ctx.fillText(String(ef.text), ef.x, ef.y); 
+                }
+                ctx.restore();
+                ef.life--; if (ef.life <= 0) effects.splice(i, 1);
+            }
+
+            // [등급별 주령 출현 시스템 탑재 🔮]
+            let spawnRate = Math.max(2, 40 - currentWave * 3.5);
+            if (frameCount % spawnRate === 0) {
+                let side = Math.floor(Math.random()*4), ex, ey;
+                if(side==0){ex=Math.random()*canvas.width; ey=-30;} else if(side==1){ex=canvas.width+30; ey=Math.random()*canvas.height;} else if(side==2){ex=Math.random()*canvas.width; ey=canvas.height+30;} else {ex=-30; ey=Math.random()*canvas.height;}
+                
+                // 확률 가중치 기반 등급 산출
+                let rand = Math.random();
+                let grade = 4; 
+                let hpMult = 1.0, speedMult = 1.0, expMult = 1.0, soulstoneChance = 0.10, soulstoneCount = 1;
+                let color = '#e74c3c'; 
+                let label = "4급 주령";
+                let r = 13;
+
+                if (rand < 0.05) { // 5% 확률 1급 주령
+                    grade = 1; hpMult = 6.0; speedMult = 1.4; expMult = 4.0; soulstoneChance = 1.0; soulstoneCount = 2;
+                    color = '#8e44ad'; label = "1급 주령"; r = 18;
+                } else if (rand < 0.20) { // 15% 확률 2급 주령
+                    grade = 2; hpMult = 3.0; speedMult = 1.25; expMult = 2.5; soulstoneChance = 0.40; soulstoneCount = 1;
+                    color = '#3498db'; label = "2급 주령"; r = 16;
+                } else if (rand < 0.50) { // 30% 확률 3급 주령
+                    grade = 3; hpMult = 1.8; speedMult = 1.15; expMult = 1.5; soulstoneChance = 0.20; soulstoneCount = 1;
+                    color = '#2ecc71'; label = "3급 주령"; r = 14;
+                }
+
+                let baseHp = 15 + currentWave * 18 + Math.pow(currentWave, 2.1);
+                let enemyHp = baseHp * hpMult;
+                let baseSpeed = 1.7 + (currentWave * 0.15);
+                let enemySpeed = baseSpeed * speedMult;
+
+                enemies.push({ 
+                    x: ex, y: ey, hp: enemyHp, maxHp: enemyHp, r: r, speed: enemySpeed, 
+                    color: color, label: label, grade: grade, expMult: expMult, 
+                    soulstoneChance: soulstoneChance, soulstoneCount: soulstoneCount,
+                    isBoss: false, isGoblin: false, isSukuna: false, isRikaBoss: false, isGojo: false 
+                });
+            }
+
+            if (frameCount > 0 && frameCount % 1200 === 0 && Math.random() < 0.5) {
+                let ex = Math.random() > 0.5 ? -30 : canvas.width+30; let ey = Math.random() * canvas.height; let gobHp = 450 * currentWave;
+                enemies.push({ x: ex, y: ey, hp: gobHp, maxHp: gobHp, r: 18, speed: 3.2 + (currentWave*0.1), isBoss: false, isGoblin: true, isSukuna: false, isRikaBoss: false, isGojo: false });
+                effects.push({ type: 'text', x: canvas.width/2 - 50, y: 150, text: "💰 황금 고블린 출현!", color: '#f1c40f', size: 24, vy: -1.5, life: 80 });
+            }
+
+            // [보스 상향] 특급 주령(보스)들의 스케일링을 극한으로 강화 ( Math.pow(1.35) )
+            if (frameCount > 0 && frameCount % 1800 === 0) { 
+                let spawnSukuna = false; let spawnRikaBoss = false; let spawnGojo = false;
+                if (gameMode === "sukuna") spawnSukuna = Math.random() < 0.3; else if (gameMode === "rika") spawnRikaBoss = Math.random() < 0.2; else if (gameMode === "gojo") spawnGojo = Math.random() < 0.5;
+
+                let bName = "⚠️ 특급 주령"; 
+                let bossHp = 5000 + currentWave * 3000 * Math.pow(1.35, currentWave);
+                
+                if (spawnGojo) { bName = "♾️ 특급 주술사 고죠"; bossHp *= 6.0; addShake(50); } 
+                else if (spawnSukuna) { bName = "👹 특급 주령 양면 스쿠나(宿儺)"; bossHp *= 3.5; addShake(35); } 
+                else if (spawnRikaBoss) { bName = "💍 특급 원령 오리모토 리카"; bossHp *= 4.5; addShake(40); } 
+                else { bName = "💀 특급 주령 집단체"; addShake(15); }
+                
+                let bossSpeed = 2.4 + currentWave * 0.2; 
+                let bossRadius = 38 + Math.min(35, currentWave * 2.5);
+                enemies.push({ x: canvas.width/2 + (Math.random()*200-100), y: -50, hp: bossHp, maxHp: bossHp, r: bossRadius, speed: bossSpeed, isBoss: true, isGoblin: false, isSukuna: spawnSukuna, isRikaBoss: spawnRikaBoss, isGojo: spawnGojo, label: "특급 주령", grade: "특급" });
+                let bColor = spawnGojo ? '#00a8ff' : (spawnSukuna || spawnRikaBoss) ? '#ff4d4d' : '#ff4757';
+                effects.push({ type: 'text', x: canvas.width/2 - 140, y: 200, text: bName + " WARNING !!", color: bColor, size: 35, vy: -1.5, life: 100 });
+            }
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let en = enemies[i]; if(isNaN(en.x)) { enemies.splice(i,1); continue; }
+                
+                for (let j = minions.length - 1; j >= 0; j--) { let m = minions[j]; if (Math.hypot(m.x - en.x, m.y - en.y) < m.r + en.r) { m.hp -= (en.isBoss ? 10 : 2); } }
+
+                if (domainTimer > 0) {
+                    let domainDmg = player.atk * 4.0; en.hp -= domainDmg; if(frameCount % 10 === 0) popDamage(en.x, en.y, domainDmg, true);
+                } else {
+                    if (en.isGoblin) {
+                        let angle = Math.atan2(en.y - player.y, en.x - player.x); en.x += Math.cos(angle) * en.speed; en.y += Math.sin(angle) * en.speed;
+                        if (en.x < -100 || en.x > canvas.width+100 || en.y < -100 || en.y > canvas.height+100) { enemies.splice(i, 1); continue; }
+                    } else { 
+                        let angle = Math.atan2(player.y - en.y, player.x - en.x); 
+                        let currentSpeed = en.speed;
+                        if (en.isGojo && en.hp < en.maxHp * 0.5) {
+                            currentSpeed *= 1.5;
+                            if (frameCount % 15 === 0) createParticles(en.x, en.y, '#00a8ff', 2, 0.5);
+                        }
+                        en.x += Math.cos(angle) * currentSpeed; en.y += Math.sin(angle) * currentSpeed; 
+                    }
+                }
+
+                if (player.weapons.aoe > 0 && Math.hypot(player.x - en.x, player.y - en.y) < 80 + player.weapons.aoe*18) { let dmg = player.atk * 0.15; en.hp -= dmg; if(frameCount%20===0) popDamage(en.x, en.y, dmg); }
+                
+                ctx.save();
+                if (en.isBoss) {
+                    if (en.isGojo) { ctx.shadowBlur = 40; ctx.shadowColor = '#00a8ff'; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r), 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = '#00a8ff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r*0.6), 0, Math.PI*2); ctx.stroke(); } 
+                    else if (en.isSukuna) { ctx.shadowBlur = 35; ctx.shadowColor = '#ff4d4d'; ctx.fillStyle = '#2c0000'; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r), 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = '#ff4d4d'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r*0.6), 0.2, Math.PI-0.2); ctx.stroke(); } 
+                    else if (en.isRikaBoss) { ctx.shadowBlur = 40; ctx.shadowColor = '#ff4757'; ctx.fillStyle = '#1e010c'; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r), 0, Math.PI*2); ctx.fill(); ctx.strokeStyle = '#ff4757'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r*0.5), 0, Math.PI*2); ctx.stroke(); } 
+                    else { ctx.shadowBlur = 25; ctx.shadowColor = '#ff4757'; ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r), 0, Math.PI*2); ctx.fill(); }
+                    ctx.beginPath(); ctx.moveTo(en.x - en.r*0.5, en.y - en.r*0.8); ctx.lineTo(en.x - en.r*0.8, en.y - en.r*1.5); ctx.lineTo(en.x - en.r*0.2, en.y - en.r*0.9); ctx.fill(); ctx.beginPath(); ctx.moveTo(en.x + en.r*0.5, en.y - en.r*0.8); ctx.lineTo(en.x + en.r*0.8, en.y - en.r*1.5); ctx.lineTo(en.x + en.r*0.2, en.y - en.r*0.9); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(en.x - en.r, en.y - en.r - 20, en.r*2, 8); ctx.fillStyle = '#e74c3c'; ctx.fillRect(en.x - en.r, en.y - en.r - 20, (en.r*2) * Math.max(0, en.hp / en.maxHp), 8);
+                } else if (en.isGoblin) { ctx.shadowBlur = 15; ctx.shadowColor = '#f1c40f'; ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(en.x, en.y, Math.max(1, en.r), 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#000'; ctx.fillRect(en.x - 15, en.y - en.r - 10, 30, 4); ctx.fillStyle = '#2ecc71'; ctx.fillRect(en.x - 15, en.y - en.r - 10, 30 * Math.max(0, en.hp / en.maxHp), 4); } 
+                else { 
+                    // 일반 주령 드로잉: 등급별 컬러 및 이름표 노출
+                    ctx.fillStyle = en.color || '#e74c3c'; ctx.beginPath(); ctx.arc(en.x, en.y, en.r, 0, Math.PI*2); ctx.fill(); 
+                    if (en.grade && en.grade < 4) {
+                        ctx.save();
+                        ctx.fillStyle = '#ffffff'; ctx.font = "bold 9px Pretendard"; ctx.textAlign = "center";
+                        ctx.fillText(en.label, en.x, en.y - en.r - 3);
+                        ctx.restore();
+                    }
+                }
+                ctx.restore();
+                
+                if (player.isDashing <= 0 && !en.isGoblin && Math.hypot(player.x - en.x, player.y - en.y) < player.r + en.r) { 
+                    let hitDmg = en.isBoss ? (50 + currentWave * 15) : (1 + Math.floor(currentWave / 4));
+                    
+                    if (activeMahoraga) { if (activeMahoraga.adaptationProgress >= 0.5) { hitDmg = 0; effects.push({ type: 'text', x: player.x, y: player.y - 30, text: "🛡️ ADAPTED (무력화)", color: '#2ecc71', size: 14, vy: -1.0, life: 15 }); } else hitDmg = Math.floor(hitDmg * 0.5); }
+                    if (activeRika) { hitDmg = 0; effects.push({ type: 'text', x: player.x, y: player.y - 30, text: "💍 RIKA PROTECTED (무적)", color: '#ff6b81', size: 14, vy: -1.0, life: 15 }); }
+                    
+                    if (player.clan === 'gojo') {
+                        if (player.shieldActive) {
+                            player.shieldActive = false; hitDmg = 0; addShake(5);
+                            effects.push({ type: 'text', x: player.x, y: player.y - 30, text: "♾️ 무하한 방어 차단성공!", color: '#00a8ff', size: 15, vy: -1.0, life: 35 });
+                        } else { hitDmg = Math.floor(hitDmg * 0.5); }
+                    }
+
+                    player.hp -= hitDmg; addShake(en.isBoss ? 10 : 2); 
+                    if (player.hp <= 0) { ctx.restore(); gameOver(); return; } 
+                }
+                if (en.hp <= 0) { handleEnemyDeath(en); enemies.splice(i, 1); }
+            }
+
+            // 경험치 보석 수거 연산
+            checkGemsCollection();
+
+            if (awakeTimer === 1) { document.getElementById('awake-bar').style.width = "0%"; effects.push({ type: 'text', x: player.x, y: player.y - 50, text: "각성 해제", color: '#fff', size: 18, vy: -1.0, life: 40 }); }
+
+            ctx.restore(); 
+            if (pendingLevelUps > 0) showLevelUp(); else if(isGaming) requestAnimationFrame(loop);
+
+        } catch (fatalError) {
+            console.error("안전 가드 작동:", fatalError);
+            ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0); 
+            if(isGaming) requestAnimationFrame(loop);
+        }
+    }
+
+    function applySkill(opt) {
+        if (opt.type === 'weapon') player.weapons[opt.id]++;
+        else {
+            if (opt.id === 'heal') player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.5);
+            if (opt.id === 'maxHp') { player.maxHp += 25; player.hp += 25; }
+            if (opt.id === 'atkUp') player.atkMult += 0.2;
+            if (opt.id === 'spdUp') player.speedBonus += 0.5;
+            if (opt.id === 'regen') player.regenLv++;
+            if (opt.id === 'magnet') player.magnetLv++;
+        }
+    }
+
+    function showLevelUp() {
+        isGaming = false; level++; pendingLevelUps--; nextExp = Math.floor(nextExp * 1.3) + 5;
+        document.getElementById('level-display').innerText = "Level " + level;
+        document.getElementById('level-up-screen').classList.add('active');
+        
+        document.getElementById('level-up-screen').querySelector('h2').innerText = "무장 각성";
+        document.getElementById('level-up-screen').querySelector('h2').style.color = "#f1c40f";
+        document.getElementById('level-up-screen').querySelector('h2').style.textShadow = "0 0 15px #f1c40f";
+
+        const autoBtn = document.getElementById('auto-level-btn');
+        if (pendingLevelUps > 0) {
+            document.getElementById('level-up-desc').innerText = "남은 진화 횟수: " + (pendingLevelUps + 1) + "번!"; autoBtn.style.display = 'block'; autoBtn.innerText = "남은 " + (pendingLevelUps + 1) + "회 자동 랜덤 할당 🚀";
+            autoBtn.onclick = () => {
+                let loops = pendingLevelUps + 1;
+                for(let i=0; i<loops; i++) { applySkill(upgradePool[Math.floor(Math.random() * upgradePool.length)]); if (i < loops - 1) { level++; nextExp = Math.floor(nextExp * 1.3) + 5; } }
+                pendingLevelUps = 0; document.getElementById('level-display').innerText = "Level " + level; document.getElementById('level-up-screen').classList.remove('active'); setTimeout(() => { isGaming = true; requestAnimationFrame(loop); }, 100);
+            };
+        } else { document.getElementById('level-up-desc').innerText = "가문을 강하게 만들 능력을 선택하세요."; autoBtn.style.display = 'none'; }
+
+        const container = document.getElementById('skill-options'); container.innerHTML = '';
+        const options = [...upgradePool].sort(() => 0.5 - Math.random()).slice(0, 3);
+        
+        options.forEach(opt => {
+            const div = document.createElement('div'); div.className = 'skill-card';
+            let badge = opt.type === 'weapon' ? '<span class="type-badge type-weapon">무기</span>' : '<span class="type-badge type-skill">스킬</span>';
+            let currentLvText = '';
+            if (opt.type === 'weapon') currentLvText = " <span style='color:#f1c40f;'>(Lv." + player.weapons[opt.id] + ")</span>";
+            else if (opt.id === 'regen') currentLvText = " <span style='color:#f1c40f;'>(Lv." + player.regenLv + ")</span>";
+            else if (opt.id === 'magnet') currentLvText = " <span style='color:#f1c40f;'>(Lv." + player.magnetLv + ")</span>";
+
+            div.innerHTML = badge + "<br><strong style='font-size:22px; color:#fff;'>" + opt.name + "</strong>" + currentLvText + "<br><br><small style='color:#bdc3c7; font-size:14px;'>" + opt.desc + "</small>";
+            
+            div.addEventListener('click', () => { 
+                applySkill(opt); document.getElementById('level-up-screen').classList.remove('active'); 
+                if (pendingLevelUps > 0) setTimeout(showLevelUp, 50); 
+                else setTimeout(() => { isGaming = true; requestAnimationFrame(loop); }, 100); 
+            });
+            container.appendChild(div);
+        });
+    }
+
+    window.gameOver = function() {
+        isGaming = false; save.soulstones += soulstonesInGame; 
+        let min = String(Math.floor(gameTimer/60)).padStart(2,'0'); let sec = String(gameTimer%60).padStart(2,'0');
+        document.getElementById('end-stats').innerHTML = "🛡️ 도달 웨이브 : <strong style='color:#ff4757;'>WAVE " + currentWave + "</strong><br>⭐ 최종 레벨 : <strong style='color:#f1c40f;'>" + level + "</strong><br>⚔️ 총 정화 : <strong style='color:#e74c3c;'>" + totalKills + "</strong> 마리<br>⏱️ 생존 시간 : <strong style='color:#3498db;'>" + min + ":" + sec + "</strong>";
+        document.getElementById('final-score').innerHTML = "획득한 영혼석: 💎 " + soulstonesInGame + " 개<br><span style='font-size:13px; color:#bdc3c7; font-weight:normal; margin-top:5px; display:inline-block;'>(획득한 영혼석은 가문이 멸망해도 영구적으로 보존됩니다)</span>";
+        document.getElementById('awake-notice').style.display = "none";
+        
+        ['kai', 'world', 'mahoraga', 'rika', 'copy', 'purple', 'domain'].forEach(id => document.getElementById('skill-node-' + id).classList.remove('active'));
+        save.currentFamily = 'sword'; saveGame();
+        document.getElementById('game-over-screen').classList.add('active');
+    }
+
+    window.backToMenu = function() { 
+        document.getElementById('game-over-screen').classList.remove('active'); 
+        document.getElementById('menu-screen').classList.add('active'); 
+        updateUI(); 
+    }
+</script>
+</body>
+</html>
